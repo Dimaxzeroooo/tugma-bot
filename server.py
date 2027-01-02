@@ -8,6 +8,7 @@ import contextlib
 import io
 import os
 
+from aiohttp import web
 from playwright.async_api import async_playwright
 from telethon import TelegramClient, events
 from telethon.sessions import StringSession
@@ -43,7 +44,16 @@ async def yop():
     S["browser"] = S["page"] = None
 
 
+async def web_server():
+    app = web.Application()
+    app.router.add_get("/", lambda r: web.Response(text="Bot faol ishlayapti"))
+    runner = web.AppRunner(app)
+    await runner.setup()
+    await web.TCPSite(runner, "0.0.0.0", 7860).start()
+
+
 async def main():
+    await web_server()
     api_id, api_hash = int(os.environ["TELEGRAM_API_ID"]), os.environ["TELEGRAM_API_HASH"]
     user = TelegramClient(StringSession(os.environ["TELEGRAM_SESSION_STRING"]), api_id, api_hash)
     bot = TelegramClient(StringSession(), api_id, api_hash)
@@ -82,10 +92,19 @@ async def main():
                 await S["page"].goto(await manzil(user), wait_until="domcontentloaded", timeout=60000)
                 await S["page"].wait_for_timeout(3000)
                 if buyruq in ("och", "/start"):
-                    return await rasm(bot, "Ochildi. Tugma nomini yozing. royxat / orqaga / yop")
+                    return await rasm(bot, "Ochildi. Xona/tugma nomini yozing: royxat / orqaga / yop")
+
+            if buyruq.startswith("vazifa "):
+                qadamlar = bw.VAZIFALAR.get(matn[7:].strip())
+                if not qadamlar:
+                    raise bw.Toxtatildi(f"Bunday vazifa yo'q. Mavjud: {', '.join(bw.VAZIFALAR)}")
+            else:
+                qadamlar = [matn]
+
             chiqish = io.StringIO()
             with contextlib.redirect_stdout(chiqish):
-                await bw.bajar(S["page"], matn)
+                for qadam in qadamlar:
+                    await bw.bajar(S["page"], qadam)
             await rasm(bot, chiqish.getvalue() or "Bajarildi")
 
         @bot.on(events.NewMessage(incoming=True))
